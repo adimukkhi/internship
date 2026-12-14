@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block bodyclass %}page-home{% endblock %}
+{% block content %}
+{% if missing %}
+<div class="flash error"><b>!</b>Missing configuration: {{ missing|join(", ") }}. Add them to <code>.env</code> and restart.</div>
+{% endif %}
+
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">Check-in desk · live search</p>
+    <h1 class="display">Where are you <span class="hl">headed</span> next?</h1>
+    <p class="lede">Fill in your pass. We read <b>career sites, ATS boards and job platforms</b> live, rank every opening against you, and stamp each link <i class="lede-open">open</i> or <i class="lede-closed">closed</i> before you see it.</p>
+  </div>
+
+  <div class="board hero-board">
+    <div class="board-head">
+      <span class="board-title">{{ 'Departures · your searches' if recent else 'The route · six stops' }}</span>
+      <span class="board-label">{{ 'click a row to reopen' if recent else 'every search, every time' }}</span>
+    </div>
+    {% if recent %}
+    <div class="brow bhead" aria-hidden="true"><span>No.</span><span>Destination</span><span>Via</span><span>Rmk</span><span>Qty</span></div>
+    {% for r in recent %}
+    {% set roles = (r.profile.preferred_roles or ['internship'])|join(' ') %}
+    {% set places = (r.profile.location or 'anywhere').split(',') %}
+    <a class="brow" href="{{ url_for('run_page', run_id=r.id) }}" aria-label="Search {{ r.id }}: {{ roles }}, {{ r.profile.location or 'any location' }}, {{ r.status }}">
+      <span class="flaps" data-flap="{{ '%03d'|format(r.id) }}"></span>
+      <span class="flaps" data-flap="{{ roles[:13] }}" data-len="13"></span>
+      <span class="flaps" data-flap="{{ (places[0]|trim)[:7] }}{{ '+' ~ (places|length - 1) if places|length > 1 else '' }}" data-len="9"></span>
+      <span class="flaps rmk {{ r.status }}" data-flap="{{ {'done':'DONE','failed':'FAIL','running':'LIVE','queued':'WAIT'}.get(r.status, r.status[:4]) }}" data-len="4"></span>
+      <span class="flaps" data-flap="{{ '%03d'|format(r.summary.total_results if r.summary else 0) }}" data-len="3"></span>
+    </a>
+    {% endfor %}
+    {% else %}
+    {% for n, a, b in [('01','TINYSEARCH','FIND PAGES'),('02','TINYFETCH','READ PAGES'),('03','DETAIL','OPEN POSTS'),('04','MERGE','DEDUPE'),('05','RANK','SCORE + AI'),('06','VERIFY','STAMP LINKS')] %}
+    <div class="brow"><span class="flaps" data-flap="{{ n }}"></span><span class="flaps" data-flap="{{ a }}" data-len="11"></span><span class="flaps" data-flap="{{ b }}" data-len="11"></span></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</section>
+
+<div class="checkin">
+<form method="post" action="{{ url_for('search') }}" id="search-form" novalidate>
+  {% set mode = prefill.get('mode') or 'hybrid' %}
+  <section class="step" id="step-mode">
+    <header class="sign"><span class="sign-n">1</span><h2>Pick a gate</h2><span class="hint">how wide we search</span><span class="sign-arrow" aria-hidden="true">↓</span></header>
+    <div class="gates" role="radiogroup" aria-label="Search mode">
+      {% for v, gate, title, desc, reach, prec, badge in [
+        ('hybrid', 'A', 'Hybrid', 'Broad discovery, with your preferred companies pushed up the ranking.', 4, 4, 'Recommended'),
+        ('discover', 'B', 'Discover', 'The widest net across career sites, ATS boards and job platforms.', 5, 2, ''),
+        ('target', 'C', 'Targets only', 'Only the companies or careers URLs you list.', 2, 5, '')] %}
+      <label class="gate">
+        <input type="radio" name="mode" value="{{ v }}" {% if mode == v %}checked{% endif %}>
+        <span class="gate-id">Gate {{ gate }}{% if badge %}<em>{{ badge }}</em>{% endif %}</span>
+        <span class="gate-title">{{ title }}</span>
+        <span class="gate-desc">{{ desc }}</span>
+        <span class="meters">
+          <span>Reach</span><span class="ticks">{% for i in range(5) %}<i class="{{ 'on' if i < reach }}"></i>{% endfor %}</span>
+          <span>Precision</span><span class="ticks">{% for i in range(5) %}<i class="{{ 'on' if i < prec }}"></i>{% endfor %}</span>
+        </span>
+      </label>
+      {% endfor %}
+    </div>
+    <p class="mode-explain" id="mode-explain" aria-live="polite"></p>
+
+    <div class="field wide" id="targets-field">
+      <div class="label"><span>Target companies or careers URLs</span><small id="targets-note"></small></div>
+      <div class="tags" data-tags="target_companies" data-placeholder="Razorpay, Atlassian, https://careers.example.com">
+        <input type="hidden" name="target_companies" value="{{ prefill.get('target_companies','') }}">
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="step-you">
+    <header class="sign"><span class="sign-n">2</span><h2>Passenger</h2><span class="hint">Enter or comma adds an item</span><span class="sign-arrow" aria-hidden="true">↓</span></header>
+    <div class="fields">
+      <div class="field wide">
+        <div class="label"><span>Skills <span class="req">*</span></span><small>JS, ML, k8s and other aliases are understood</small></div>
+        <div class="tags" data-tags="skills" data-placeholder="Python, React, SQL, Machine Learning">
+          <input type="hidden" name="skills" value="{{ prefill.get('skills','') }}">
+        </div>
+      </div>
+      <div class="field wide">
+        <div class="label"><span>Destination: roles <span class="req">*</span></span></div>
+        <div class="tags" data-tags="preferred_roles" data-placeholder="Software Engineer Intern, ML Intern">
+          <input type="hidden" name="preferred_roles" value="{{ prefill.get('preferred_roles','') }}">
+        </div>
+      </div>
+      <label class="field">
+        <span class="label"><span>Degree <span class="req">*</span></span></span>
+        <input type="text" name="degree" list="degrees" value="{{ prefill.get('degree','') }}" placeholder="B.Tech CSE" autocomplete="off">
+        <datalist id="degrees">{% for d in ['B.Tech CSE','B.Tech ECE','B.Tech IT','B.E.','M.Tech','Integrated M.Tech','BCA','MCA','B.Sc','M.Sc','MBA'] %}<option value="{{ d }}">{% endfor %}</datalist>
+      </label>
+      <div class="field">
+        <div class="label"><span>Graduation year <span class="req">*</span></span><small id="year-note"></small></div>
+        <div class="stepper">
+          <button type="button" data-step="-1" aria-label="Earlier year">−</button>
+          <input type="number" name="grad_year" id="grad_year" value="{{ prefill.get('grad_year','') }}" placeholder="2027" min="2000" max="2040">
+          <button type="button" data-step="1" aria-label="Later year">+</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step" id="step-prefs">
+    <header class="sign"><span class="sign-n">3</span><h2>Route preferences</h2><span class="hint">these reorder, they never silently hide</span><span class="sign-arrow" aria-hidden="true">↓</span></header>
+    <div class="fields">
+      <div class="field wide">
+        <div class="label"><span>Via: places</span><small>cities or states · Bangalore → Bengaluru · Assam → its cities</small></div>
+        <div class="tags" data-tags="location" data-resolve="1" data-placeholder="Chennai, Bangalore, Assam, Remote">
+          <input type="hidden" name="location" value="{{ prefill.get('location','') }}">
+        </div>
+      </div>
+      <div class="field">
+        <div class="label"><span>Class: work mode</span></div>
+        <div class="seg">
+          {% for v, l in [('', 'Any'), ('remote', 'Remote'), ('hybrid', 'Hybrid'), ('on-site', 'On-site')] %}
+          <label><input type="radio" name="work_mode" value="{{ v }}" {% if (prefill.get('work_mode') or '') == v %}checked{% endif %}><span>{{ l }}</span></label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="field">
+        <div class="label"><span>Minimum duration</span></div>
+        {% set dur = (prefill.get('min_duration_months') or '')|string %}
+        <div class="seg">
+          {% for v, l in [('', 'Any'), ('1', '1+'), ('2', '2+'), ('3', '3+'), ('6', '6+ mo')] %}
+          <label><input type="radio" name="min_duration_months" value="{{ v }}" {% if dur == v %}checked{% endif %}><span>{{ l }}</span></label>
+          {% endfor %}
+          {% if dur and dur not in ['1','2','3','6'] %}<label><input type="radio" name="min_duration_months" value="{{ dur }}" checked><span>{{ dur }}+ mo</span></label>{% endif %}
+        </div>
+      </div>
+      <div class="field wide">
+        <div class="label"><span>Minimum stipend</span><small>per month, INR · drag or use arrow keys</small></div>
+        <div class="slider-row">
+          <div class="ruler">
+            <input type="range" id="stipend-range" min="0" max="100000" step="2500" value="{{ prefill.get('min_stipend') or 0 }}" aria-label="Minimum stipend">
+            <div class="ruler-marks" aria-hidden="true"><span>0</span><span>25k</span><span>50k</span><span>75k</span><span>1L</span></div>
+          </div>
+          <div class="mini-board"><span class="board-label">INR/mo</span><span class="flaps" id="stipend-flap"></span></div>
+          <input type="hidden" name="min_stipend" id="min_stipend" value="{{ prefill.get('min_stipend') or '' }}">
+        </div>
+      </div>
+      <div class="field wide">
+        <div class="label"><span>Preferred domains</span></div>
+        <div class="tags" data-tags="domains" data-placeholder="fintech, AI, healthtech">
+          <input type="hidden" name="domains" value="{{ prefill.get('domains','') }}">
+        </div>
+      </div>
+      <label class="field wide">
+        <span class="label"><span>Resume text</span><small id="resume-count">optional · only job-relevant skills are used, nothing is kept beyond this search</small></span>
+        <textarea name="resume_text" id="resume_text" rows="4" placeholder="Paste your resume. Names, phone numbers and addresses are ignored.">{{ prefill.get('resume_text','') }}</textarea>
+      </label>
+    </div>
+  </section>
+</form>
+
+<aside class="pass-col" aria-label="Your boarding pass">
+  <div class="pass-stage" id="pass-stage">
+    <article class="pass preview" id="pass">
+      <div class="pass-main">
+        <div class="pass-head"><span>Boarding pass</span><span id="pv-mode">Gate A · Hybrid</span></div>
+        <dl class="pv-grid">
+          <div class="span2"><dt>Passenger</dt><dd id="pv-who">—</dd></div>
+          <div class="span2"><dt>Destination</dt><dd class="pv-big" id="pv-roles">Any internship</dd></div>
+          <div><dt>Via</dt><dd id="pv-places">anywhere</dd></div>
+          <div><dt>Class</dt><dd id="pv-work">any mode</dd></div>
+          <div><dt>Min stipend</dt><dd id="pv-stipend">any</dd></div>
+          <div><dt>Min duration</dt><dd id="pv-dur">any</dd></div>
+          <div class="span2"><dt>Carrying</dt><dd class="pv-skills" id="pv-skills"><span class="muted">no skills yet</span></dd></div>
+        </dl>
+      </div>
+      <div class="perf h" aria-hidden="true"></div>
+      <div class="pass-stub">
+        <div class="ci">
+          <span class="board-label">Check-in</span>
+          <span class="ci-pct"><b id="pv-pct">0</b>%</span>
+        </div>
+        <div class="ci-bar" id="ci-bar" aria-hidden="true">{% for i in range(10) %}<i></i>{% endfor %}</div>
+        <div id="pv-barcode"></div>
+      </div>
+      <div class="pass-stamp" aria-hidden="true">Checked in</div>
+      <div class="glare" aria-hidden="true"></div>
+    </article>
+  </div>
+  <div class="todo">
+    <div class="todo-head"><span>Sharpen your ranking</span><span id="todo-n"></span></div>
+    <ul id="checklist"></ul>
+  </div>
+  <button type="submit" form="search-form" class="btn big" id="go" {% if missing %}disabled{% endif %}><span class="go-label">Print pass &amp; search</span><span class="arr" aria-hidden="true">→</span></button>
+  <p class="field-note"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> submits · takes 1–4 minutes · results stream in as they arrive</p>
+</aside>
+</div>
+
+<section class="route-sec">
+  <header class="sign"><span class="sign-n">i</span><h2>How a search travels</h2><span class="hint">hover or tab through the stops</span></header>
+  <div class="route">
+    <ol class="metro paper" id="route" style="--n:6;--p:1">
+      {% for name, desc in [
+        ('TinySearch', 'Finds career pages, ATS boards and job platforms for your roles, one or two of your places per query, always scoped to India.'),
+        ('TinyFetch', 'Reads each page. TinyAgent clicks filters or "load more" only when a page needs it. Each source has its own time limit, so one slow site cannot stall the search.'),
+        ('Detail', 'Opens each posting\'s own page for its deadline, eligibility, stipend and required skills.'),
+        ('Merge', 'Merges duplicates (Bangalore and Bengaluru are the same place) and traces platform listings back to the employer\'s own page.'),
+        ('Rank', 'A transparent rule score for skills, role, eligibility and preferences, plus an AI read of fit that counts for a quarter. Roles outside your places sink to the bottom.'),
+        ('Verify', 'The top links are reopened live and stamped open, closed or unverified, with the reason.')] %}
+      <li tabindex="0" data-desc="{{ desc }}" class="{{ 'now' if loop.first else 'done' }}"><span class="stop"></span><span class="name">{{ name }}</span></li>
+      {% endfor %}
+    </ol>
+    <p class="route-desc" id="route-desc" aria-live="polite"></p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='form.js') }}"></script>{% endblock %}

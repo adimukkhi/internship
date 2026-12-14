@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Internship Finder{% endblock %}</title>
+  <script>
+    /* set the theme before first paint so there is no flash */
+    (function () {
+      var t = localStorage.getItem("theme");
+      if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Martian+Mono:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block bodyclass %}{% endblock %}">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a href="{{ url_for('index') }}" class="brand" aria-label="Internship Finder, home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="26" height="26"><path d="M3 16c5-7 13-9 20-4l6-5v18l-6-5c-7 5-15 3-20-4z" fill="currentColor"/><circle cx="10" cy="14.5" r="1.8" fill="#FFC20E"/></svg>
+      </span>
+      <span class="brand-name">Internship<b>Finder</b></span>
+    </a>
+    <div class="topbar-clock" aria-hidden="true">
+      <span class="board-label">Local</span>
+      <span class="flaps" id="clock-now"></span>
+    </div>
+    <nav class="signs" aria-label="Main">
+      <a class="sign-link {% if request.endpoint == 'index' %}here{% endif %}" href="{{ url_for('index') }}"><span class="pict" aria-hidden="true">→</span>New search</a>
+      <a class="sign-link {% if request.endpoint == 'tracker_page' %}here{% endif %}" href="{{ url_for('tracker_page') }}" id="tracker-link"><span class="pict" aria-hidden="true">★</span>Tracker<span class="count" id="tracked-count">{{ tracked_count }}</span></a>
+      <button class="theme-switch" type="button" data-theme-toggle aria-pressed="false" title="Switch day / night (Shift+D)">
+        <span class="ts-bulb" aria-hidden="true"></span>
+        <span class="flaps" id="theme-flap" aria-hidden="true"></span>
+        <span class="sr" id="theme-sr">Switch theme</span>
+      </button>
+    </nav>
+  </header>
+  <div class="stripe" aria-hidden="true"></div>
+
+  <main id="main">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}<div class="flash {{ cat }}" role="alert"><b>!</b>{{ m }}</div>{% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="foot">
+    <span>Results are informational and time-stamped. Confirm on the official page before applying.</span>
+    <span>The app reads and reports. It never logs in, applies or bypasses a CAPTCHA.</span>
+  </footer>
+  <div id="toasts" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

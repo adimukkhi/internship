@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Tracker · Internship Finder{% endblock %}
+{% block bodyclass %}page-tracker{% endblock %}
+{% block content %}
+<section class="run-hero">
+  <div>
+    <p class="eyebrow">Your stubs · private notes · nothing here is ever submitted</p>
+    <h1 class="display sm">Application <span class="hl">tracker</span></h1>
+    <p class="run-sub">Drag a stub to another gate, or use its menu. Notes save when you click away.</p>
+  </div>
+</section>
+
+<section class="board up-board" id="upcoming-wrap" hidden>
+  <div class="board-head"><span class="board-title">Next deadlines</span><span class="board-label">days left · role · company · stage</span></div>
+  <div id="upcoming"></div>
+</section>
+
+<div class="gateboard" id="board">
+  {% for s in statuses %}
+  <section class="col" data-status="{{ s }}" aria-label="{{ s }}">
+    <header class="col-sign"><span class="sign-n">{{ loop.index }}</span><h3>{{ s }}</h3><span class="n" data-n>0</span></header>
+    <div class="cards"></div>
+  </section>
+  {% endfor %}
+</div>
+<div class="empty" id="tracker-empty" hidden>
+  <div class="big">No stubs kept yet.</div>
+  <p>On a results page, press <em>★ Keep stub</em> on any role (or press <kbd>s</kbd>) and it lands here.</p>
+  <a class="btn" href="{{ url_for('index') }}">Start a search <span class="arr">→</span></a>
+</div>
+<script>window.TRACK_STATUSES = {{ statuses|tojson }};</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='tracker.js') }}"></script>{% endblock %}

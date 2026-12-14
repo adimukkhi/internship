@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Search №{{ run.id }} · Internship Finder{% endblock %}
+{% block bodyclass %}page-run{% endblock %}
+{% block content %}
+<section class="run-hero">
+  <div>
+    <p class="eyebrow">Search №{{ run.id }} · Gate {{ {'hybrid':'A','discover':'B','target':'C'}.get(run.mode, '?') }} · {{ run.mode }}</p>
+    {% set roles = run.profile.preferred_roles or ['Internships'] %}
+    <h1 class="display sm" title="{{ roles|join(', ') }}">{{ roles[:2]|join(' & ') }}{% if roles|length > 2 %} <span class="more-roles">+{{ roles|length - 2 }} more roles</span>{% endif %}</h1>
+    <p class="run-sub">
+      <span class="pchip">{{ run.profile.degree }} '{{ (run.profile.grad_year|string)[-2:] }}</span>
+      <span class="pchip">{{ run.profile.location or 'any location' }}</span>
+      {% if run.profile.work_mode %}<span class="pchip">{{ run.profile.work_mode }}</span>{% endif %}
+      {% for s in (run.profile.skills or [])[:6] %}<span class="pchip sk">{{ s }}</span>{% endfor %}
+      {% if (run.profile.skills or [])|length > 6 %}<span class="pchip sk">+{{ run.profile.skills|length - 6 }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="actions">
+    <a class="btn ghost" href="{{ url_for('index', **{'from': run.id}) }}">↺ Change &amp; rerun</a>
+    <div class="btn-group" role="group" aria-label="Export">
+      <a class="btn ghost" href="{{ url_for('export_csv', run_id=run.id) }}">CSV</a>
+      <a class="btn ghost" href="{{ url_for('export_json', run_id=run.id) }}">JSON</a>
+      <a class="btn ghost" id="ics" href="{{ url_for('export_ics', run_id=run.id) }}" title="Deadlines as calendar events with a 2-day reminder">Calendar <span id="ics-n"></span></a>
+    </div>
+  </div>
+</section>
+
+<section class="board run-board" aria-label="Search progress">
+  <div class="rb-top">
+    <div class="rb-cell grow"><span class="board-label">Now boarding</span><span class="flaps lg" id="stage-flap"></span></div>
+    <div class="rb-cell"><span class="board-label">Elapsed</span><span class="flaps lg" id="clock-flap"></span></div>
+  </div>
+  <ol class="metro" id="track" style="--n:{{ stages|length }}"></ol>
+  <div class="ticker"><span class="board-label">Wire</span><span class="text" id="wire" aria-live="polite"></span></div>
+  <div class="stats" id="stats">
+    {% for k, l in [('results','Roles ranked'),('open','Verified open'),('read','Sources read'),('failed','Blocked / failed'),('agent','TinyAgent runs'),('outside','Outside places')] %}
+    <div class="stat {{ k }}" data-stat="{{ k }}"><span class="flaps md"></span><span class="board-label">{{ l }}</span></div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="layout">
+  <section aria-label="Results" class="results-col">
+    <div class="toolbar" id="toolbar">
+      <div class="toolbar-row">
+        <div class="searchbox"><span aria-hidden="true">⌕</span><input type="search" id="q" placeholder="Filter by company, title, skill, city" aria-label="Filter results"><kbd>/</kbd></div>
+        <div class="seg" role="radiogroup" aria-label="Sort">
+          <label><input type="radio" name="sort" value="rank" checked><span>Best match</span></label>
+          <label><input type="radio" name="sort" value="deadline"><span>Closing soon</span></label>
+          <label><input type="radio" name="sort" value="company"><span>A–Z</span></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="View">
+          <label title="Boarding passes (v)"><input type="radio" name="view" value="passes" checked><span>▤ Passes</span></label>
+          <label title="Departures board (v)"><input type="radio" name="view" value="board"><span>☰ Board</span></label>
+        </div>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="result-count" id="count"></div>
+    <div id="results" class="results"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>
+  </section>
+
+  <aside class="aside">
+    <div class="panel" id="gaps-box" hidden>
+      <header class="psign"><i></i>What to learn next</header>
+      <p class="pnote">Skills missing from your best live matches. Click one to see those roles.</p>
+      <ol class="gaps" id="gaps"></ol>
+    </div>
+    <div class="panel">
+      <header class="psign"><i></i>Coverage</header>
+      <div id="coverage"><p class="pnote">Waiting for sources…</p></div>
+      <details class="fold"><summary>Sources checked (<span id="src-n">0</span>)</summary>
+        <table class="src"><tbody id="sources"></tbody></table></details>
+      <details class="fold"><summary>Flight log</summary><ol class="log" id="log"></ol></details>
+    </div>
+    <div class="panel">
+      <header class="psign"><i></i>Shortcuts</header>
+      <dl class="keys">
+        <div><dt><kbd>j</kbd><kbd>k</kbd></dt><dd>next / previous</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>unfold a pass</dd></div>
+        <div><dt><kbd>o</kbd></dt><dd>open application page</dd></div>
+        <div><dt><kbd>s</kbd></dt><dd>tear stub → tracker</dd></div>
+        <div><dt><kbd>v</kbd></dt><dd>passes / board view</dd></div>
+        <div><dt><kbd>/</kbd> <kbd>Esc</kbd></dt><dd>filter / clear</dd></div>
+        <div><dt><kbd>⇧</kbd><kbd>D</kbd></dt><dd>day / night</dd></div>
+      </dl>
+    </div>
+  </aside>
+</div>
+
+<script>
+  window.RUN_ID = {{ run.id }};
+  window.STAGES = {{ stages|tojson }};
+  window.TRACK_STATUSES = {{ statuses|tojson }};
+</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='app.js') }}"></script>{% endblock %}
